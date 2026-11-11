@@ -3,8 +3,7 @@ package com.ratelimiter.core.algorithm;
 import com.ratelimiter.common.algorithm.AlgorithmType;
 import com.ratelimiter.common.dto.RuleDto;
 import com.ratelimiter.core.redis.LuaScriptExecutor;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import com.ratelimiter.core.redis.LuaScripts;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -20,7 +19,7 @@ public class FixedWindowLimiter implements RateLimitAlgorithm {
     private static final String KEY_PREFIX = "rl:" + AlgorithmType.FIXED_WINDOW.value() + ":";
 
     private final LuaScriptExecutor executor;
-    private final RedisScript<List<Long>> script = loadScript();
+    private final RedisScript<List<Long>> script = LuaScripts.load("lua/fixed_window.lua");
 
     public FixedWindowLimiter(LuaScriptExecutor executor) {
         this.executor = executor;
@@ -61,13 +60,5 @@ public class FixedWindowLimiter implements RateLimitAlgorithm {
         // so its TTL can run past the window end and would overstate the wait.
         long retryAfter = Math.max(1, windowEnd - now);
         return new Decision(allowed, rule.limit(), remaining, Instant.ofEpochSecond(windowEnd), retryAfter);
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static RedisScript<List<Long>> loadScript() {
-        DefaultRedisScript<List<Long>> script = new DefaultRedisScript<>();
-        script.setLocation(new ClassPathResource("lua/fixed_window.lua"));
-        script.setResultType((Class) List.class);
-        return script;
     }
 }

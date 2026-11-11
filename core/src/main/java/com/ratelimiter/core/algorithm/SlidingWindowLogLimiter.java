@@ -3,8 +3,7 @@ package com.ratelimiter.core.algorithm;
 import com.ratelimiter.common.algorithm.AlgorithmType;
 import com.ratelimiter.common.dto.RuleDto;
 import com.ratelimiter.core.redis.LuaScriptExecutor;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import com.ratelimiter.core.redis.LuaScripts;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -23,7 +22,7 @@ public class SlidingWindowLogLimiter implements RateLimitAlgorithm {
     private static final String KEY_PREFIX = "rl:" + AlgorithmType.SLIDING_WINDOW_LOG.value() + ":";
 
     private final LuaScriptExecutor executor;
-    private final RedisScript<List<Long>> script = loadScript();
+    private final RedisScript<List<Long>> script = LuaScripts.load("lua/sliding_window_log.lua");
 
     public SlidingWindowLogLimiter(LuaScriptExecutor executor) {
         this.executor = executor;
@@ -74,13 +73,5 @@ public class SlidingWindowLogLimiter implements RateLimitAlgorithm {
 
     private static long ceilDiv(long value, long divisor) {
         return Math.floorDiv(value + divisor - 1, divisor);
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static RedisScript<List<Long>> loadScript() {
-        DefaultRedisScript<List<Long>> script = new DefaultRedisScript<>();
-        script.setLocation(new ClassPathResource("lua/sliding_window_log.lua"));
-        script.setResultType((Class) List.class);
-        return script;
     }
 }
